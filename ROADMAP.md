@@ -25,19 +25,30 @@ time and compare identical inputs, output precision and validation rules.
 - [ ] Fit arrival and volatility parameters on training windows only, then
   measure on subsequent data. The examples use supplied parameters.
 
-## 3. Quote guard
+## 3. Quote guard — snapshot checks
 
-Round outward to ticks, reject crossed or invalid output, and cap each side using
-filled inventory plus open orders and pending cancels. State the fill and cancel
-assumptions before proving any inventory bound. Keep the guard independent of GLFT.
+- [x] Reject invalid pairs, round outward and reject orders that would trade
+  against the opposite best price in the supplied snapshot.
+- [x] Cap new lots independently using filled inventory, working orders and
+  pending cancels. [Document the caller's obligations](README.md#guard-new-orders).
+- [x] Prove the integer grid, partial-fill and arithmetic bounds in AnTT and
+  independently test the Rust guard. Benchmark the combined pricing and guard path.
+- [ ] Model asynchronous order acknowledgements and reconcile fills across cancel
+  and replace events. The current guard is deliberately stateless.
 
 ## 4. Adverse selection
 
-Use chronological, gap-aware data from one spot market. Compare fixed spread,
-GLFT, then GLFT with order flow. Evaluate buy and sell markouts separately at
-10 ms, 100 ms and 1 s using only features available at decision time. Report
-fees, latency, queue assumptions, fill rate and inventory exposure alongside
-markouts. L1 snapshots alone cannot establish that a passive order filled.
+- [x] Replay a spot market on the receipt clock with pre-print features and
+  gap-aware maker-side markouts at 10 ms, 100 ms and 1 s. Publish [measurement
+  rules and an initial BTC/USDT comparison](research/markouts.md), not raw data.
+- [x] [Test five separate dates](research/toxicity.md) with chronological splits,
+  three information lags and same-aggressor burst grouping. Compare side-specific
+  logistic scores with constant and imbalance-only baselines.
+- [ ] Estimate expected adverse cost, not only its probability. Validate on new
+  days and trading hours before using scores to change any quote.
+- [ ] Compare fixed spread, GLFT and GLFT with order flow under a common fill
+  model. Report fees, latency, queue assumptions, fill rate and inventory
+  exposure. Public prints do not establish that our own quotes would fill.
 
 ## Release policy
 

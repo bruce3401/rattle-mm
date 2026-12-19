@@ -5,7 +5,8 @@
 
 **Research preview · 0.1.0-dev.** Compute exact top-of-book features, then turn a reference
 price and inventory into a pair of theoretical quotes. Compare a fixed spread
-with the one-lot GLFT approximation without connecting to an exchange.
+with the one-lot GLFT approximation, [guard new orders](#guard-new-orders) and
+[measure adverse selection](#measure-adverse-selection) without placing orders.
 
 The working library is dependency-free Rust. [Rattle on ARM64](#optional-rattle-and-antt-checks)
 is an optional experiment. The [AnTT proofs](proofs/src/Lib.antt) cover specific
@@ -146,6 +147,21 @@ in lots, not a rolling sum or a trade classification. For either side, count
 the new size on price improvement, the size change at an unchanged price, or
 the negative old size on deterioration. Subtract the ask contribution from the
 bid contribution. See [Cont, Kukanov & Stoikov](https://arxiv.org/abs/1011.6402).
+
+## Measure adverse selection
+
+The [`markouts` example](examples/markouts.rs) groups historical prints by the
+direction of book imbalance, order flow and aggressive trading **before** each
+print. It reports maker-side markouts at 10 ms, 100 ms and 1 s. For a passive buy,
+a future midpoint below the trade price is adverse; for a sale the sign reverses.
+
+Start with the [single-hour replay and data format](research/markouts.md).
+The [five-date experiment](research/toxicity.md) then fits separate buy and
+sell logistic models and compares them with a constant forecast and a book-only
+model. It tests 1, 10 and 50 ms information lags and groups bursts of trades.
+These are retrospective studies of public prints, not backtests of our quotes.
+The in-memory `Tape` and [risk model](src/toxicity.rs) require `std`; neither
+is part of the quoting path.
 
 ## Measure the reference
 

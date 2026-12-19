@@ -1,0 +1,25 @@
+[package]
+name = "rattle-mm"
+version = "0.1.0-dev"
+edition = "2021"
+publish = false
+description = "Top-of-book features and inventory-aware market-making research"
+repository = "https://github.com/bruce3401/rattle-mm"
+license = "Apache-2.0"
+
+[features]
+default = ["std"]
+std = []
+
+[[bench]]
+name = "l1"
+harness = false
+
+[[bench]]
+name = "quotes"
+harness = false
+required-features = ["std"]
+
+[[example]]
+name = "quotes"
+required-features = ["std"]

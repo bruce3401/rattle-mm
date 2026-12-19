@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check formatting and lint all targets
+        run: |
+          cargo fmt --all --check
+          cargo clippy --locked --offline --all-targets -- -D warnings
+          cargo clippy --locked --offline --all-targets --no-default-features -- -D warnings
+      - name: Test the reference library
+        run: |
+          cargo test --locked --offline
+          cargo test --locked --offline --release
+          cargo test --locked --offline --no-default-features
+      - name: Check documentation
+        run: cargo doc --locked --offline --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings

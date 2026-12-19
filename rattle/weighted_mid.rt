@@ -1,0 +1,11 @@
+// Fixed L1 snapshot for the macOS ARM64 byte-only compiler subset.
+// Return the numerator; the denominator is the displayed depth (5 lots).
+fn main() -> u8 {
+    let bid: u8 = 20;
+    let bid_size: u8 = 3;
+    let ask: u8 = 25;
+    let ask_size: u8 = 2;
+    let depth: u8 = bid_size + ask_size;
+    let spread: u8 = ask - bid;
+    bid * depth + spread * bid_size
+}

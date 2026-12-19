@@ -1,0 +1,8 @@
+{
+  "name": "L1",
+  "mounts": {
+    "std": "../../rattle-arm64/antt/lib",
+    "native": "../../rattle-arm64/antt/lib/native"
+  },
+  "native-extensions": ["nat"]
+}

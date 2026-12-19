@@ -1,0 +1,27 @@
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌
+from native.Nat use mul-lt-mul_of_pos_left, mul-lt-mul_of_pos_right
+from std.Path use ap, ◌≡◌
+
+-- Bid (b, B) and ask (a, A) are price/size pairs. Keep the denominator B + A exact.
+abbrev pub weighted_mid_num : ℕ → ℕ → ℕ → ℕ → ℕ
+weighted_mid_num b a B A = b * (B + A) + (a - b) * B
+
+pub weighted_mid_identity : (b a B A : ℕ) → b < a → weighted_mid_num b a B A ≡ a * B + b * A
+weighted_mid_identity b a B A spread =
+  let recover_ask : b + (a - b) ≡ a = omega in
+  omega (ap (λ p. p * B) recover_ask)
+
+pub weighted_mid_bounds : (b a B A : ℕ) → b < a → 0 < B → 0 < A →
+  (b * (B + A) < weighted_mid_num b a B A) × (weighted_mid_num b a B A < a * (B + A))
+weighted_mid_bounds b a B A spread bid_pos ask_pos =
+  rw (weighted_mid_identity b a B A spread)
+    (omega (mul-lt-mul_of_pos_right spread bid_pos), omega (mul-lt-mul_of_pos_right spread ask_pos))
+
+pub midpoint_bounds : (b a : ℕ) → b < a → (2 * b < b + a) × (b + a < 2 * a)
+midpoint_bounds b a spread = (omega, omega)
+
+pub weighted_offset_fits_u64 : (b a B : ℕ) → b < a → a < 4294967296 → B < 4294967296 →
+  (a - b) * B < 18446744073709551616
+weighted_offset_fits_u64 b a B ordered ask_bound size_bound =
+  let spread_pos : 0 < a - b = omega in
+  omega (mul-lt-mul_of_pos_left size_bound spread_pos)

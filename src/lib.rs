@@ -1,4 +1,4 @@
-//! Exact top-of-book features and allocation-free [quoting] for one instrument.
+//! Exact top-of-book features, allocation-free [quoting] and a pre-trade [guard].
 //! Prices are positive integer ticks; quantities are positive integer lots.
 //!
 //! ```
@@ -16,6 +16,7 @@
 
 use core::cmp::Ordering;
 
+pub mod guard;
 pub mod quoting;
 
 /// One validated, two-sided snapshot. Missing sides and auctions are out of scope.

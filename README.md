@@ -32,8 +32,8 @@ inventory  fixed bid/ask      GLFT bid/ask (raw ticks)
 Here the fair price stays at 100 ticks. Each extra lot of inventory lowers both
 GLFT prices by two ticks. The fixed control ignores inventory. These exaggerated
 parameters make the effect visible: a price can cross the opposite best price.
-The outputs are **not orders**. There is no tick rounding, post-only guard,
-inventory limit or execution model.
+The pricing model returns **raw prices**, not orders. The optional guard below
+checks a snapshot; it does not submit orders or simulate execution.
 
 [`Glft::prepare`](src/quoting.rs) implements the zero-drift, symmetric,
 unit-lot asymptotic approximation in [Guéant, Lehalle & Fernandez-Tapia §4](https://arxiv.org/html/1105.3115v5#S4).
@@ -56,6 +56,47 @@ strictly ordered. No parameters are fitted from data here.
 
 The default `std` feature enables GLFT preparation. Top-of-book features, fixed
 quotes and `Quoter::from_coefficients` also work with `--no-default-features`.
+
+## Guard new orders
+
+[`QuoteGuard::apply`](src/guard.rs) takes a validated book, raw bid/ask, exposure
+and requested sizes. It works without `std` and does not depend on GLFT.
+
+```sh
+cargo run --offline --example guard
+```
+
+Suppose the position limit is ±10 lots. You're long 6, with 3 buys outstanding,
+and want to buy 5 more. Canceling one of the 3 does **not** immediately free a lot:
+
+| Alternative snapshot | Position | Working buys | Awaiting cancel | New buys allowed |
+| --- | ---: | ---: | ---: | ---: |
+| Before cancel | 6 | 3 | 0 | 1 |
+| Cancel pending | 6 | 2 | 1 | 1 |
+| Canceled without filling | 6 | 2 | 0 | 2 |
+| Filled before cancel | 7 | 2 | 0 | 1 |
+
+* **Prices.** Use the same base ticks for both prices and the book. Grid step 1
+  means prices are already in venue ticks. The guard rejects an off-grid book
+  or an invalid raw pair, rounds the bid down and ask up, then rejects the whole
+  pair if either would touch or cross the opposite best price. Both prices must
+  be valid even if only one side requests size.
+* **Sizes.** With limit `L`, filled position `q`, and remaining live quantities
+  `B` and `S`, buy capacity is `L - q - B` and sell capacity is `L + q - S`.
+  Negative capacity rejects the request. Otherwise each side is clipped to its
+  own capacity. `None` means no new order on that side, not a cancel instruction.
+* **Caller obligations.** Count each remaining lot once, including unacknowledged
+  submissions and pending cancels. Use a consistent snapshot, serialize decisions
+  and reserve accepted sizes before the next check. An old snapshot can approve
+  the same capacity twice. Reconcile fills before releasing a canceled remainder.
+  The exchange book can move after validation; enforce post-only at the venue.
+
+The [guard proofs](proofs/src/Guard.antt) show that any partial fills of those
+outstanding and newly capped quantities stay within the inventory bound. They
+also cover arithmetic magnitude bounds and outward price rounding at a shared
+integer scale. They do **not** prove the Rust float conversions, snapshot freshness
+or the exchange's behavior. The [Rust tests](tests/guard.rs) independently enumerate
+small fill scenarios and check floating-point and machine-width boundaries.
 
 ## Replay three snapshots
 
@@ -124,18 +165,21 @@ The [quote benchmark](benches/quotes.rs) uses the same `(fair, inventory)` pairs
 for fixed quotes, prepared GLFT quotes and recomputing the GLFT coefficients on
 every update. Each path checks its prices. Recomputing also includes a per-event
 compiler optimization barrier on the parameters. It does not include estimation
-of order arrival rates or volatility.
+of order arrival rates or volatility. `prepared+guard` includes pricing, outward
+rounding, opposite-touch checks and size clipping. It uses a fixed, wide book
+and varies inventory to exercise full, clipped and suppressed sizes. It does
+not measure rejection latency or order transmission.
 
 Three consecutive runs on an Apple M4 Pro, macOS 27.3, `rustc 1.89.0` (LLVM
 20.1.7, `aarch64-apple-darwin`), using `cargo bench --locked --offline --bench quotes`.
 Ranges are the minimum and maximum reported medians in ns/update:
 
-| Chunk size | Fixed | Prepared GLFT | Prepare + quote |
-| ---: | ---: | ---: | ---: |
-| 1 | 1.697–3.540 | 1.545–2.153 | 16.490–16.975 |
-| 8 | 3.733–6.016 | 1.976–5.940 | 16.115–16.621 |
-| 64 | 1.234–1.447 | 1.263–1.397 | 16.179–16.651 |
-| 8,192 | 1.310–1.442 | 1.238–1.323 | 16.039–16.210 |
+| Chunk size | Fixed | Prepared GLFT | Prepare + quote | Prepared GLFT + guard |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 1.534–2.753 | 1.516–1.915 | 16.027–16.272 | 3.476–3.517 |
+| 8 | 1.297–3.855 | 2.097–4.026 | 15.712–15.805 | 3.096–3.114 |
+| 64 | 1.244–1.295 | 1.269–1.308 | 15.575–15.589 | 3.039–3.088 |
+| 8,192 | 1.195–1.297 | 1.211–1.309 | 15.537–15.573 | 3.163–3.172 |
 
 Small chunks varied considerably. These measurements support reusing coefficients
 when the parameters are unchanged, not a claim that GLFT outperforms fixed spreads.

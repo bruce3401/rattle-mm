@@ -1,0 +1,57 @@
+from Prim.Native.Nat use min, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from native.Nat use lt_of_mul-lt-mul_right, mul-pos
+
+-- Shift signed inventory q to p = L + q. Since p is natural, p + B ≤ 2L implies 0 ≤ p ≤ 2L.
+-- B and S each count working orders (including sent/unconfirmed) plus still-fillable
+-- pending cancels, counted once. Existing exposure must satisfy p + B ≤ 2L and S ≤ p.
+abbrev pub buy_room : ℕ → ℕ → ℕ → ℕ
+buy_room L p B = 2 * L - p - B
+
+abbrev pub sell_room : ℕ → ℕ → ℕ
+sell_room p S = p - S
+
+abbrev pub cap : ℕ → ℕ → ℕ
+cap requested remaining = min requested remaining
+
+pub cap_bounds : (requested remaining : ℕ) →
+  (cap requested remaining ≤ requested) × (cap requested remaining ≤ remaining)
+cap_bounds requested remaining = (omega, omega)
+
+-- x and y include fills of both old and new orders. Compare before subtracting y.
+pub partial_fills_safe : (L p B S buy sell x y : ℕ) → p + B ≤ 2 * L → S ≤ p →
+  x ≤ B + cap buy (buy_room L p B) → y ≤ S + cap sell (sell_room p S) →
+  (y ≤ p + x) × (p + x ≤ 2 * L + y)
+partial_fills_safe L p B S buy sell x y buys_ok sells_ok buy_fills sell_fills = (omega, omega)
+
+-- For either side, magnitude = |q| includes 2^31 for i32::MIN. Even for invalid
+-- exposure, the sum bounds the absolute value of each prefix of L ± q - live - pending.
+pub room_width_bounds : (L magnitude live pending : ℕ) →
+  L < 2147483648 → magnitude ≤ 2147483648 → live < 4294967296 → pending < 4294967296 →
+  (L + magnitude < 4294967296) × (L + magnitude + live + pending < 9223372036854775808)
+room_width_bounds L magnitude live pending limit_ok mag_ok live_ok pending_ok = (omega, omega)
+
+-- Raw prices share scale d. One grid step has width step * d in raw units.
+abbrev pub bid_units : ℕ → ℕ → ℕ
+bid_units raw width = raw / width
+
+abbrev pub ask_units : ℕ → ℕ → ℕ
+ask_units raw width = (raw + width - 1) / width
+
+pub bid_rounds_down : (raw width : ℕ) → 0 < width →
+  (bid_units raw width * width ≤ raw) × (raw < bid_units raw width * width + width)
+bid_rounds_down raw width pos = (omega, omega)
+
+pub ask_rounds_up : (raw width : ℕ) → 0 < width →
+  (raw ≤ ask_units raw width * width) × (ask_units raw width * width < raw + width)
+ask_rounds_up raw width pos = (omega, omega)
+
+pub outward_grid_ordered : (b a i j step d : ℕ) → b < a →
+  i * step * d ≤ b → a ≤ j * step * d → i * step < j * step
+outward_grid_ordered b a i j step d ordered down up = lt_of_mul-lt-mul_right d omega
+
+pub rounded_grid_ordered : (b a step d : ℕ) → 0 < b → b < a → 0 < step → 0 < d →
+  bid_units b (step * d) * step < ask_units a (step * d) * step
+rounded_grid_ordered b a step d bid_pos ordered step_pos scale_pos =
+  let width_pos = mul-pos step_pos scale_pos in
+  outward_grid_ordered b a (bid_units b (step * d)) (ask_units a (step * d)) step d ordered
+    (omega (bid_rounds_down b (step * d) width_pos)) (omega (ask_rounds_up a (step * d) width_pos))

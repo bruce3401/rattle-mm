@@ -2,6 +2,8 @@ from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌
 from native.Nat use mul-lt-mul_of_pos_left, mul-lt-mul_of_pos_right
 from std.Path use ap, ◌≡◌
 
+pub mod Guard
+
 -- Bid (b, B) and ask (a, A) are price/size pairs. Keep the denominator B + A exact.
 abbrev pub weighted_mid_num : ℕ → ℕ → ℕ → ℕ → ℕ
 weighted_mid_num b a B A = b * (B + A) + (a - b) * B

@@ -23,3 +23,7 @@ required-features = ["std"]
 [[example]]
 name = "quotes"
 required-features = ["std"]
+
+[[example]]
+name = "markouts"
+required-features = ["std"]

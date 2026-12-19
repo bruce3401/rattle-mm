@@ -227,5 +227,5 @@ the experimental ABI's zero sentinel. The Rust library does not link this object
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](LICENSE). The examples and
-benchmarks use synthetic inputs. No exchange data is distributed.
+Licensed under the [Apache License, Version 2.0](LICENSE). No exchange data is
+distributed. Optional external datasets are subject to their providers' terms.

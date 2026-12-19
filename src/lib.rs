@@ -17,6 +17,8 @@
 use core::cmp::Ordering;
 
 pub mod guard;
+#[cfg(feature = "std")]
+pub mod markout;
 pub mod quoting;
 
 /// One validated, two-sided snapshot. Missing sides and auctions are out of scope.
